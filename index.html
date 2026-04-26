@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Contact Form – MongoDB Local</title>
+  <style>
+    /* ── Reset & Base ── */
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: linear-gradient(135deg, #0f0c29, #302b63, #24243e);
+      color: #f0f0f0;
+    }
+
+    /* ── Card ── */
+    .card {
+      background: rgba(255, 255, 255, 0.07);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid rgba(255, 255, 255, 0.15);
+      border-radius: 18px;
+      padding: 44px 40px;
+      width: 100%;
+      max-width: 430px;
+      box-shadow: 0 20px 60px rgba(0, 0, 0, 0.5);
+    }
+
+    .card h1 {
+      font-size: 1.75rem;
+      font-weight: 700;
+      margin-bottom: 6px;
+      background: linear-gradient(90deg, #a78bfa, #60a5fa);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    .card p.subtitle {
+      font-size: 0.88rem;
+      color: rgba(255,255,255,0.5);
+      margin-bottom: 30px;
+    }
+
+    /* ── Form Groups ── */
+    .form-group {
+      margin-bottom: 20px;
+    }
+
+    .form-group label {
+      display: block;
+      font-size: 0.82rem;
+      font-weight: 600;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      color: rgba(255,255,255,0.6);
+      margin-bottom: 8px;
+    }
+
+    .form-group input {
+      width: 100%;
+      padding: 12px 16px;
+      background: rgba(255,255,255,0.08);
+      border: 1px solid rgba(255,255,255,0.15);
+      border-radius: 10px;
+      color: #fff;
+      font-size: 0.97rem;
+      outline: none;
+      transition: border-color 0.25s, box-shadow 0.25s;
+    }
+
+    .form-group input::placeholder { color: rgba(255,255,255,0.3); }
+
+    .form-group input:focus {
+      border-color: #a78bfa;
+      box-shadow: 0 0 0 3px rgba(167, 139, 250, 0.2);
+    }
+
+    /* ── Submit Button ── */
+    button#submitBtn {
+      width: 100%;
+      padding: 13px;
+      margin-top: 8px;
+      background: linear-gradient(135deg, #7c3aed, #4f46e5);
+      border: none;
+      border-radius: 10px;
+      color: #fff;
+      font-size: 1rem;
+      font-weight: 600;
+      cursor: pointer;
+      letter-spacing: 0.03em;
+      transition: opacity 0.2s, transform 0.15s;
+    }
+
+    button#submitBtn:hover  { opacity: 0.88; transform: translateY(-1px); }
+    button#submitBtn:active { transform: translateY(0); }
+    button#submitBtn:disabled { opacity: 0.5; cursor: not-allowed; }
+
+    /* ── Status Message ── */
+    #statusMsg {
+      margin-top: 18px;
+      padding: 12px 16px;
+      border-radius: 10px;
+      font-size: 0.9rem;
+      font-weight: 500;
+      display: none;          /* hidden by default */
+      text-align: center;
+    }
+
+    #statusMsg.success {
+      background: rgba(52, 211, 153, 0.15);
+      border: 1px solid rgba(52, 211, 153, 0.4);
+      color: #6ee7b7;
+    }
+
+    #statusMsg.error {
+      background: rgba(248, 113, 113, 0.15);
+      border: 1px solid rgba(248, 113, 113, 0.4);
+      color: #fca5a5;
+    }
+  </style>
+</head>
+<body>
+
+  <div class="card">
+    <h1>Contact Form</h1>
+    <p class="subtitle">Data is saved to your local MongoDB database.</p>
+
+    <!-- ── Form ── -->
+    <form id="contactForm">
+
+      <div class="form-group">
+        <label for="nameInput">Your Name</label>
+        <!-- Input for the user's name -->
+        <input
+          type="text"
+          id="nameInput"
+          placeholder="e.g. John Doe"
+          required
+        />
+      </div>
+
+      <div class="form-group">
+        <label for="emailInput">Email Address</label>
+        <!-- Input for the user's email -->
+        <input
+          type="email"
+          id="emailInput"
+          placeholder="e.g. john@example.com"
+          required
+        />
+      </div>
+
+      <!-- Submit button -->
+      <button type="submit" id="submitBtn">Save to MongoDB →</button>
+
+      <!-- Status message shown after submission -->
+      <div id="statusMsg"></div>
+
+    </form>
+  </div>
+
+  <script>
+    // ── Select DOM elements ──────────────────────────────────────────────────
+    const form       = document.getElementById('contactForm');
+    const nameInput  = document.getElementById('nameInput');
+    const emailInput = document.getElementById('emailInput');
+    const submitBtn  = document.getElementById('submitBtn');
+    const statusMsg  = document.getElementById('statusMsg');
+
+    // ── Helper: show a status message ────────────────────────────────────────
+    function showMessage(text, type) {
+      statusMsg.textContent = text;
+      statusMsg.className   = type;    // 'success' or 'error'
+      statusMsg.style.display = 'block';
+    }
+
+    // ── Form submit handler ───────────────────────────────────────────────────
+    form.addEventListener('submit', async function (event) {
+      event.preventDefault(); // Prevent default page reload on submit
+
+      // Read values from inputs
+      const name  = nameInput.value.trim();
+      const email = emailInput.value.trim();
+
+      // Basic client-side validation
+      if (!name || !email) {
+        showMessage('⚠️ Please fill in both fields.', 'error');
+        return;
+      }
+
+      // Disable button while request is in progress
+      submitBtn.disabled    = true;
+      submitBtn.textContent = 'Saving…';
+      statusMsg.style.display = 'none';
+
+      try {
+        // ── Send POST request to the Express backend ──
+        const response = await fetch('http://localhost:5000/add-user', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json' // Tell server we're sending JSON
+          },
+          body: JSON.stringify({ name, email }) // Convert JS object → JSON string
+        });
+
+        // Parse the JSON response from the server
+        const result = await response.json();
+
+        if (response.ok && result.success) {
+          // ✅ Success
+          showMessage(`✅ ${result.message}`, 'success');
+          form.reset(); // Clear the form fields
+        } else {
+          // ❌ Server returned an error (e.g. validation failure)
+          showMessage(`❌ ${result.message}`, 'error');
+        }
+
+      } catch (err) {
+        // ❌ Network error — server probably isn't running
+        showMessage('❌ Could not connect to server. Is node server.js running?', 'error');
+        console.error('Fetch error:', err);
+      } finally {
+        // Re-enable the button regardless of outcome
+        submitBtn.disabled    = false;
+        submitBtn.textContent = 'Save to MongoDB →';
+      }
+    });
+  </script>
+
+</body>
+</html>
